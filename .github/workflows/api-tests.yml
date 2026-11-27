@@ -2,13 +2,9 @@ name: API CI
 run-name: API CI · ${{ inputs.env_type || 'dev' }} · ${{ github.event_name }}
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
-  schedule:
-    # Daily at 09:17 WIB (02:17 UTC).
-    - cron: '17 2 * * *'
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
       env_type:

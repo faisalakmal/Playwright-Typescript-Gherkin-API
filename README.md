@@ -370,16 +370,15 @@ report artifacts. It does not deploy an application.
 
 ### When it runs
 
-| Trigger                       | Target                          | Purpose                 |
-| ----------------------------- | ------------------------------- | ----------------------- |
-| Push to `main`                | dev                             | Check committed changes |
-| Pull request targeting `main` | dev                             | Check proposed changes  |
-| Daily, 09:17 WIB / 02:17 UTC  | dev                             | Monitor the public API  |
-| Manual **Run workflow**       | Selected dev/staging/production | Run on demand           |
+| Trigger                       | Target                          | Purpose                |
+| ----------------------------- | ------------------------------- | ---------------------- |
+| Pull request targeting `main` | dev                             | Check proposed changes |
+| Manual **Run workflow**       | Selected dev/staging/production | Run on demand          |
 
-Scheduled runs use the workflow on the default branch and can be delayed by
-GitHub runner availability. A failed test keeps CI failed even when its report
-is generated successfully. Known public-demo expected failures remain documented
+Automatic runs start when a pull request targeting `main` is opened, receives
+new commits, or is reopened. Scheduled runs and standalone push triggers are
+disabled. **Run workflow** remains available for manual execution. A failed test
+keeps CI failed even when its report is generated successfully. Known public-demo expected failures remain documented
 in [contract gaps](#contract-gaps); a green check does not mean those defects are fixed.
 
 ### Minimum setup: the public Petstore demo
@@ -397,6 +396,18 @@ commands used locally; it does not read the `.env` on your laptop.
 The workflow must be committed to the default branch before **Run workflow** is
 available. The corresponding `dev`, `staging`, or `production` GitHub Environment
 is created automatically if it does not exist, without custom variables or secrets.
+
+### Creating this workflow in another repository
+
+Open **Actions → New workflow → set up a workflow yourself**. Name the file
+`.github/workflows/api-tests.yml`, paste the YAML from this repository, then
+commit it. A Node.js template is optional; the supplied YAML already includes
+the project-specific generation, tests, Java, and Allure artifact steps.
+
+This repository already has **API CI**, so use that existing workflow rather than
+creating a duplicate. A copied workflow also needs this framework's source,
+`package.json`, and lockfile in the destination repository. Review its branch
+filter and optional environment configuration for that repository.
 
 ### Optional setup: different URLs or demo credentials
 
