@@ -1,4 +1,5 @@
-import { test as base } from '@playwright/test';
+import { createBdd, test as base } from 'playwright-bdd';
+import type { ApiResult } from '../clients/base.client';
 import { PetClient } from '../clients/pet.client';
 import { StoreClient } from '../clients/store.client';
 import { UserClient } from '../clients/user.client';
@@ -10,6 +11,8 @@ import { redact, type RequestLog } from '../utils/diagnostics';
 
 type Resource = { kind: 'pet' | 'order' | 'user'; id: string | number };
 type Fixtures = {
+  scenario: { result?: ApiResult };
+  anonymousStore: StoreClient;
   requestLogs: RequestLog[];
   pets: PetClient;
   store: StoreClient;
@@ -20,6 +23,21 @@ type Fixtures = {
   userData: UserPayload;
 };
 export const test = base.extend<Fixtures>({
+  // eslint-disable-next-line no-empty-pattern
+  scenario: async ({}, use) => {
+    await use({});
+  },
+  anonymousStore: async ({ playwright, baseURL, requestLogs }, use) => {
+    const context = await playwright.request.newContext({
+      ...(baseURL ? { baseURL } : {}),
+      extraHTTPHeaders: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    });
+    try {
+      await use(new StoreClient(context, requestLogs));
+    } finally {
+      await context.dispose();
+    }
+  },
   requestLogs: [
     // Playwright requires an object destructuring pattern for fixture dependencies.
     // eslint-disable-next-line no-empty-pattern
@@ -62,7 +80,11 @@ export const test = base.extend<Fixtures>({
         failures.push(`Cleanup ${resource.kind}: request failed; see diagnostics`);
       }
     }
-    if (failures.length) throw new Error(failures.join('\n'));
+    if (failures.length) {
+      // A known contract gap must not turn teardown failures into expected failures.
+      base.info().expectedStatus = 'passed';
+      throw new Error(failures.join('\n'));
+    }
   },
   petData: async ({ cleanup }, use) => {
     const payload = buildPet();
@@ -81,3 +103,5 @@ export const test = base.extend<Fixtures>({
   },
 });
 export { expect } from '@playwright/test';
+
+export const { Given, When, Then } = createBdd(test);

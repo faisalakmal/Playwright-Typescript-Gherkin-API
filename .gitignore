@@ -10,3 +10,5 @@ allure-reports/
 blob-report/
 *.tsbuildinfo
 .DS_Store
+
+.features-gen/

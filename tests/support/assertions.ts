@@ -42,3 +42,25 @@ export async function expectPersisted<T extends z.ZodType>(
     .toBe(true);
   return parsed!;
 }
+
+export async function expectDeleted(read: () => Promise<ApiResult>, message: string) {
+  let missing: ApiResult | undefined;
+  await expect
+    .poll(
+      async () => {
+        const result = await read();
+        const status = result.response.status();
+        expect([200, 404], 'Only a stale entity or its deletion is expected').toContain(status);
+        if (status === 404) missing = result;
+        return status;
+      },
+      { timeout: env.CONSISTENCY_TIMEOUT_MS, intervals: [250, 500, 1000] },
+    )
+    .toBe(404);
+  expect(expectJson(missing!, 404, apiMessageSchema).message).toBe(message);
+}
+
+export function expectStatus(result: ApiResult, status: number) {
+  expect(result.response.status(), 'HTTP status').toBe(status);
+  expect(result.durationMs, `Response SLA < ${env.SLA_MS}ms`).toBeLessThan(env.SLA_MS);
+}

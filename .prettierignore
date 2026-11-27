@@ -6,3 +6,5 @@ allure-reports
 allure-results
 test-results
 AGENTS.md
+
+.features-gen/

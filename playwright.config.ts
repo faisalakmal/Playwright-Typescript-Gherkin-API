@@ -1,9 +1,18 @@
 import { defineConfig } from '@playwright/test';
+import { defineBddConfig } from 'playwright-bdd';
 import { apiHeaders, env } from './src/utils/env.config';
+
+const testDir = defineBddConfig({
+  features: 'tests/{pet,store,user}/*.feature',
+  steps: ['src/fixtures/api.fixture.ts', 'tests/steps/**/*.ts'],
+  featuresRoot: 'tests',
+  outputDir: '.features-gen',
+  missingSteps: 'fail-on-gen',
+});
 
 export default defineConfig({
   metadata: { environment: env.TEST_ENV },
-  testDir: './tests',
+  testDir,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
@@ -30,10 +39,4 @@ export default defineConfig({
     extraHTTPHeaders: apiHeaders(),
     ignoreHTTPSErrors: false,
   },
-  projects: [
-    { name: 'smoke', testMatch: '**/smoke/**/*.spec.ts' },
-    { name: 'functional', testMatch: '**/functional/**/*.spec.ts' },
-    { name: 'schema', testMatch: '**/schema/**/*.spec.ts' },
-    { name: 'negative', testMatch: '**/negative/**/*.spec.ts' },
-  ],
 });
