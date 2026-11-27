@@ -16,7 +16,7 @@ The executable scenario sources are Gherkin features organized by Petstore domai
 - **Environment Management:** `dotenv`
 - **Reporting:** `allure-playwright` + Allure HTML in `allure-reports/` (raw results in `allure-results/`)
 - **Linting & Formatting:** ESLint + Prettier
-- **Execution:** Local Node-only execution; Java 17 for Allure generation. Configure repository-specific CI only when requested for the destination repository
+- **Execution:** Local Node-only execution; Java 17 for Allure generation. GitHub Actions runs checks and API scenarios on Ubuntu with Node 24; Java 17 generates Allure reports
 
 ---
 
@@ -118,11 +118,11 @@ Every test suite generated must demonstrate comprehensive backend verification:
 ---
 
 ## 6. Execution & Visual Reporting
-1. **Repository Independence:** Do not create or restore `.github/`, repository URLs, workflow badges, or hosting configuration until CI setup is explicitly requested for the destination repository.
+1. **GitHub Actions:** Maintain `.github/workflows/api-tests.yml` for `faisalakmal/Playwright-Typescript-Gherkin-API`. Run on push/PR to main, daily schedule, and manual dispatch. Automatic runs use dev; manual dispatch selects dev/staging/production through `env_type`, with the matching GitHub Environment. Keep read-only source permissions, no browser install, and let active runs finish cleanup.
 2. **Fast Execution (No Browser Install):** Maintain scripts for installation, Gherkin generation when needed, API execution, and type/lint/format checks. `npm test` must generate and run executable features. Environment, domain, and positive/negative selection scripts must use the same generation path. Never include `npx playwright install`.
 3. **Visual Reports:** Use Allure as the primary reporter. Write raw results to `allure-results/` and generate HTML into `allure-reports/`. `npm run report` must open `allure-reports/`. Preserve scenario names, step results, redacted request/response attachments, pass/fail metrics, and duration. Reports must remain generatable after test failures.
 4. **Environment Selection:** Preserve explicit dev/staging/production npm scripts and the single-file environment resolution rules. Keep execution independent of a particular CI provider.
-5. **Future CI:** When requested, use the destination repository's settings, Node-only execution, Java 17 for Allure generation, and report publication after test failure.
+5. **CI Configuration and Reports:** Use `npm ci`, type/lint/format checks, and `npm test` so Gherkin generation is preserved. Read optional target variables/secrets from the selected GitHub Environment, with public-demo defaults that work without secrets. Generate Allure HTML after test failure and upload raw/HTML artifacts with `if: always()` and 14-day retention. Test failures must keep the job failed. Never upload `.env` files. CI validates tests; it does not deploy an application.
 
 ---
 

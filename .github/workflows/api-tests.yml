@@ -1,0 +1,106 @@
+name: API CI
+run-name: API CI · ${{ inputs.env_type || 'dev' }} · ${{ github.event_name }}
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Daily at 09:17 WIB (02:17 UTC).
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      env_type:
+        description: API environment to test
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - staging
+          - production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-ci-${{ github.ref }}-${{ inputs.env_type || 'dev' }}
+  # Let active tests finish their cleanup instead of interrupting writes.
+  cancel-in-progress: false
+
+jobs:
+  api-tests:
+    name: Quality and API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.env_type || 'dev' }}
+    env:
+      CI: 'true'
+      TEST_ENV: ${{ inputs.env_type || 'dev' }}
+      BASE_URL: ${{ vars.BASE_URL || 'https://petstore.swagger.io/v2/' }}
+      API_KEY: ${{ secrets.PETSTORE_API_KEY }}
+      AUTH_USERNAME: ${{ vars.AUTH_USERNAME || 'qa_petstore_ci' }}
+      AUTH_PASSWORD: ${{ secrets.PETSTORE_AUTH_PASSWORD || 'petstore-demo-password' }}
+      SLA_MS: ${{ vars.SLA_MS || '2000' }}
+      REQUEST_TIMEOUT_MS: ${{ vars.REQUEST_TIMEOUT_MS || '15000' }}
+      CONSISTENCY_TIMEOUT_MS: ${{ vars.CONSISTENCY_TIMEOUT_MS || '10000' }}
+      WORKERS: '1'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies from lockfile
+        run: npm ci
+
+      - name: Check TypeScript
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Generate Gherkin specs and run API scenarios
+        id: api-tests
+        run: npm test
+
+      - name: Set up Java for Allure
+        if: ${{ !cancelled() && (steps.api-tests.outcome == 'success' || steps.api-tests.outcome == 'failure') }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Generate Allure HTML even after test failure
+        if: ${{ !cancelled() && (steps.api-tests.outcome == 'success' || steps.api-tests.outcome == 'failure') }}
+        run: npm run allure:generate
+
+      - name: Upload Allure HTML
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-html-${{ env.TEST_ENV }}-${{ github.run_number }}
+          path: allure-reports/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload raw results and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-results-${{ env.TEST_ENV }}-${{ github.run_number }}
+          path: |
+            allure-results/
+            test-results/
+          retention-days: 14
+          if-no-files-found: warn
