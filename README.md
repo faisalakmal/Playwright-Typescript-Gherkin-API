@@ -437,6 +437,41 @@ All three environments target the public demo until `BASE_URL` is changed.
 Selecting `production` does not deploy anything: it runs scenarios that create,
 update, and delete test-owned data against the configured target.
 
+### How YAML environment values reach the tests
+
+The workflow uses job-level `env` for shared, non-sensitive settings and step-level
+`env` for credentials needed by the API test command. For example:
+
+```yaml
+# Inside jobs.api-tests:
+environment: ${{ inputs.env_type || 'dev' }}
+env:
+  TEST_ENV: ${{ inputs.env_type || 'dev' }}
+  BASE_URL: ${{ vars.BASE_URL || 'https://petstore.swagger.io/v2/' }}
+  WORKERS: '1'
+```
+
+| Expression                       | Value source                                                                                                     |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `inputs.env_type`                | The environment selected in manual **Run workflow**                                                              |
+| `vars.BASE_URL`                  | The GitHub configuration variable for the selected environment, or an inherited repository/organization variable |
+| `secrets.PETSTORE_API_KEY`       | A GitHub Secret, mapped to `API_KEY` only in the API test step                                                   |
+| `secrets.PETSTORE_AUTH_PASSWORD` | A GitHub Secret, mapped to `AUTH_PASSWORD` only in the API test step                                             |
+| `                                |                                                                                                                  | 'dev'` | A fallback when the input is missing or empty |
+| `WORKERS: '1'`                   | A fixed value written directly in YAML                                                                           |
+
+`environment:` selects GitHub's named configuration/protection context; `env:`
+provides operating-system variables to commands. They serve different purposes.
+The test process reads these values through `process.env`, then the existing
+`src/utils/env.config.ts` validates them. No `.env` is generated, uploaded, or
+copied from your laptop. Secrets are not mapped into the install, lint, formatting,
+or report-generation steps.
+
+For example, select `staging` manually and define `BASE_URL` under
+**Settings → Environments → staging → Environment variables**. The test process
+receives `TEST_ENV=staging` and that URL. If no URL is configured, it uses the public
+Petstore default. PR runs select `dev` automatically.
+
 ### Reports and interpreting failures
 
 | Artifact                                    | Contents                                      |
